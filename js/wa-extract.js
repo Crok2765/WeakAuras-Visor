@@ -313,7 +313,7 @@
         if (v.inverse) r.inv = 1;
         if (v.icon) { r.bi = v.icon_side || 'LEFT'; r.ic = short(v.displayIcon || auto(v)); }
       } else if (t === 'progresstexture') {
-        r.fg = col(v.foregroundColor, [1, 1, 1, 1]); r.bg = col(v.backgroundColor, [.5, .5, .5, .5]); r.or = v.orientation || 'HORIZONTAL'; r.tex = short(v.foregroundTexture);
+        r.fg = col(v.foregroundColor, [1, 1, 1, 1]); r.bg = col(v.backgroundColor, [.5, .5, .5, .5]); r.or = v.orientation || 'HORIZONTAL'; r.tex = typeof v.foregroundTexture === 'string' ? v.foregroundTexture : short(v.foregroundTexture);
         if (v.inverse) r.inv = 1;
       } else if (t === 'texture') {
         r.tex = typeof v.texture === 'number' ? String(v.texture) : v.texture; r.col = col(v.color, [1, 1, 1, 1]); r.rot = num(v.rotation);

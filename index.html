@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de WeakAuras 3.3.5a</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo-32.png">
+<link rel="icon" type="image/png" sizes="256x256" href="assets/logo-256.png">
+<link rel="apple-touch-icon" href="assets/logo-256.png">
 <meta name="claude:search" content="Visor de WeakAuras para WoW 3.3.5a: se pega una cadena de importación o se abre un archivo WeakAuras.lua. Se elige un grupo o aura en la lista y se ve dibujado en una pantalla de juego simulada, con iconos, barras, textos y texturas aproximados. Al pulsar un elemento se ven sus disparadores, condiciones de carga y posición. Parecido al modo de edición de WeakAuras.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
@@ -34,6 +37,7 @@ h1{font:700 30px/1.05 Cinzel,serif;margin:0;color:#dfeeff;letter-spacing:.5px}
 textarea{width:100%;min-height:120px;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);resize:vertical}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 #err{color:#ff9a7a;font-size:14px;min-height:1.2em}
+#appbox{margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#0f1115}#appbox h3{margin:0 0 6px;font:600 15px Inter}#appbox .acc{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#appbox code{word-break:break-all;color:var(--mut);font-size:12.5px}#upd{background:#2a2410;color:#ffd76a;border-bottom:1px solid #6b5a1a;padding:6px 20px;font-size:14px}#upd a{color:#ffd76a}
 .priv{font-size:12.5px;color:var(--mut);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 #dlg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px}
 #dlg input{width:100%;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:9px;font:13px ui-monospace,monospace}
@@ -43,7 +47,7 @@ textarea{width:100%;min-height:120px;background:#0f1115;border:1px solid var(--l
 <input type="file" id="file" accept=".lua,.txt" hidden></header>
 
 <style>
-main{display:grid;grid-template-columns:250px minmax(0,1fr) 320px;height:calc(100vh - 64px);min-height:560px}
+body{display:flex;flex-direction:column;height:100vh}main{flex:1;display:grid;grid-template-columns:250px minmax(0,1fr) 320px;min-height:0;min-height:560px}
 aside{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
 #right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column}
 #q{width:calc(100% - 20px);margin:10px;padding:9px 11px;font-size:16px;background:#0f1115;border:1px solid var(--line);border-radius:6px}
@@ -78,13 +82,15 @@ aside{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
 .tx{position:absolute;white-space:pre;font-family:"Roboto Condensed",sans-serif;font-weight:700;line-height:1.1;pointer-events:none}
 .it.text{white-space:pre;font-family:"Roboto Condensed",sans-serif;font-weight:700;line-height:1.1}
 .lab{opacity:.62;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:600 9px/1.05 Inter;color:#fff;text-shadow:0 1px 2px #000;overflow:hidden;padding:2px;word-break:break-all;pointer-events:none}
-@media(max-width:1000px){main{grid-template-columns:1fr;height:auto}aside{max-height:260px}#view{height:62vh}}
+@media(min-width:1001px){body{overflow:hidden}}
+@media(max-width:1000px){body{display:block;height:auto}main{grid-template-columns:1fr;height:auto}aside{max-height:260px}#view{height:62vh}}
 </style>
 <div id="start"><div class="card" role="dialog" aria-labelledby="sth">
  <h2 id="sth">Mira tus WeakAuras antes de importarlas</h2>
  <p>Pega una cadena de importación (<code>!WA:2!…</code>) o abre tu archivo <code>WeakAuras.lua</code>. Se dibujan en una pantalla de juego simulada, con sus iconos, barras, textos y grupos, y puedes compartir un enlace para que otros las vean.</p>
- <textarea id="ta" placeholder="Pega aquí la cadena de la WeakAura…" aria-label="Cadena de importación"></textarea>
+ <textarea id="ta" placeholder="Pega aquí la cadena de la WeakAura o un enlace del visor…" aria-label="Cadena de importación"></textarea>
  <div class="row"><button class="btn pri" id="go">Ver la aura</button><span id="err" role="alert"></span></div>
+ <div id="appbox" hidden></div>
  <div id="drop" tabindex="0" role="button">Arrastra aquí tu <b>WeakAuras.lua</b> o pulsa para elegirlo<small>Está en WTF\Account\TU_CUENTA\SavedVariables\WeakAuras.lua</small></div>
  <p class="priv">Todo se lee dentro de tu navegador: tus archivos no se suben a ningún servidor. Al pulsar «Compartir», la cadena de esa aura se guarda en el servidor del visor para darte un enlace corto; nada más se envía. Los iconos de hechizos se cargan de wow.zamimg.com. Proyecto no oficial, sin relación con Blizzard ni con WeakAuras.</p>
 </div></div>
@@ -146,7 +152,13 @@ const AFN={SELECTFRAME:'un marco elegido',NAMEPLATE:'las placas de nombre',CUSTO
 let TI={};const tkey=n=>String(n||'').replace(/\//g,'\\').split('\\').pop().replace(/\.(tga|blp)$/i,'').toLowerCase();
 const ZAM=n=>`url("https://wow.zamimg.com/images/wow/icons/large/${encodeURIComponent(n)}.jpg") center/cover no-repeat`;
 const isIconPath=n=>/(^|[\\/])icons[\\/]/i.test(String(n||''));
+let APP=null;const KNOWN={};let RRT=0;
+const LOCAL=(n,icon)=>{let p=String(n).replace(/\//g,'\\');if(icon&&!p.includes('\\'))p='Interface\\Icons\\'+p;const k=p.toLowerCase();
+ if(KNOWN[k]===false)return null;const url='api/tex?p='+encodeURIComponent(p);
+ if(KNOWN[k]===undefined){KNOWN[k]=true;const im=new Image();im.onerror=()=>{KNOWN[k]=false;clearTimeout(RRT);RRT=setTimeout(()=>{if(D.length)render()},150)};im.src=url}
+ return`url("${url}") center/100% 100% no-repeat`};
 const TX=(n,icon)=>{if(n==null||n==='')return null;const v=TI.t&&TI.t[tkey(n)];
+ if(!v&&APP)return LOCAL(n,icon||isIconPath(n));
  if(!v){if(icon||isIconPath(n)){const k=tkey(n);return /^[a-z0-9_\-]+$/.test(k)&&!/^\d+$/.test(k)?ZAM(k):null}return null}const[f,cs,rs]=TI.m[v[0]];return`url("${f}") ${cs>1?v[1]/(cs-1)*100:0}% ${rs>1?v[2]/(rs-1)*100:0}%/${cs*100}% ${rs*100}% no-repeat`};const TXG=n=>{const v=TI.t&&TI.t[tkey(n)];return v&&v[3]};
 const PHB=k=>{const h=hash(k||'?')%360;return`linear-gradient(135deg,hsl(${h} 50% 42%),hsl(${(h+50)%360} 55% 16%))`};
 let NAME=new Map();let SPEC=0,CLS=null;
@@ -294,7 +306,7 @@ function drawItem(it){
  if(it.k==='icon'){
   const u=TX(r.ic,1);
   if(isWhite(r.ic))e.style.background=rgba(r.col);
-  else if(u&&/zamimg/.test(u)){e.style.background=`${u},${PHB(r.ic)}`;if(!white(r.col)){const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;background:${rgba(r.col)};mix-blend-mode:multiply`;e.appendChild(t)}}
+  else if(u&&/zamimg|api\/tex/.test(u)){e.style.background=`${u},${PHB(r.ic)}`;if(!white(r.col)){const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;background:${rgba(r.col)};mix-blend-mode:multiply`;e.appendChild(t)}}
   else if(u){e.style.background=`${u}`;if(!white(r.col)){const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;background:${rgba(r.col)};mix-blend-mode:multiply`;e.appendChild(t)}}
   else{ph(e,r.ic||r.n);const lb=document.createElement('div');lb.className='lab';lb.style.fontSize=Math.max(6,Math.min(11,it.w/5))+'px';lb.textContent=r.ic?iconLabel(r.ic):'⟳ '+nm(r);e.appendChild(lb)}
   e.style.boxShadow='inset 0 0 0 1px #0009';
@@ -369,7 +381,7 @@ function render(){
  const off=items.filter(it=>!['gf','ff','alt'].includes(it.k)&&(it.l+it.w< -W/2||it.l>W/2||it.b+it.h< -H/2||it.b>H/2)).length;
  const n=items.filter(it=>!['gf','bd','ff','alt'].includes(it.k)).length;
  const MS=[...new Set((cur==='ALL'?[]:desc(cur)).map(j=>/^WeakAuras:(.+)$/.exec(D[j].ff||'')).filter(m=>m&&!NAME.has(m[1])).map(m=>m[1]))];
- $('#note').textContent=(MS.length?`⚠ Anclajes que no existen en ${SRC&&SRC.kind==='str'?'esta cadena (suelen venir en otro paquete del mismo autor)':'tu WeakAuras.lua'}: ${MS.join(', ')}. Lo anclado a ellos se coloca respecto a su grupo, igual que en el juego. `:'')+`${n} elementos dibujados${off&&!fit?` · ${off} quedan fuera de la pantalla (activa «Ajustar al contenido» para verlos)`:''}. ${$('#real').checked?'Vista realista: las alternativas en el mismo sitio se ven de una en una (botón amarillo) y los grupos dinámicos muestran lo siempre visible más 3 avisos.':'Todas se muestran activas a la vez; en el juego solo aparecen cuando se cumplen sus disparadores.'} Iconos de hechizos de wow.zamimg.com y texturas de WeakAuras; las texturas propias de cada autor se muestran como un cuadro con su nombre.`;
+ $('#note').textContent=(MS.length?`⚠ Anclajes que no existen en ${SRC&&SRC.kind==='str'?'esta cadena (suelen venir en otro paquete del mismo autor)':'tu WeakAuras.lua'}: ${MS.join(', ')}. Lo anclado a ellos se coloca respecto a su grupo, igual que en el juego. `:'')+`${n} elementos dibujados${off&&!fit?` · ${off} quedan fuera de la pantalla (activa «Ajustar al contenido» para verlos)`:''}. ${$('#real').checked?'Vista realista: las alternativas en el mismo sitio se ven de una en una (botón amarillo) y los grupos dinámicos muestran lo siempre visible más 3 avisos.':'Todas se muestran activas a la vez; en el juego solo aparecen cuando se cumplen sus disparadores.'} ${APP?'Iconos y texturas leídos de tu carpeta del juego.':'Iconos de hechizos de wow.zamimg.com y texturas de WeakAuras; las texturas propias de cada autor se muestran como un cuadro con su nombre.'}`;
  mark();scale();
 }
 let Z=1,PX=0,PY=0,BT='';
@@ -463,7 +475,10 @@ const ro=new ResizeObserver(scale);ro.observe($('#view'));
 let SRC=null; // {kind:'str'|'lua', displays, str?, root?}
 const SPELLS=fetch('data/spells-wotlk.json').then(r=>r.json()).then(j=>WAExtract.setSpells(j)).catch(()=>{});
 const ATLAS=fetch('assets/wa-atlas.json').then(r=>r.json()).then(j=>{TI=j}).catch(()=>{});
-const READY=Promise.all([SPELLS,ATLAS]);
+const APPQ=(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?fetch('api/status',{cache:'no-store'}):Promise.resolve(null)).then(r=>r.ok?r.json():null).then(j=>{APP=j&&j.app?j:null}).catch(()=>{});
+const READY=Promise.all([SPELLS,ATLAS,APPQ]);
+const PUBLIC='https://crok2765.github.io/WeakAuras-Visor/';
+const base=()=>APP?PUBLIC:location.origin+location.pathname;
 const sum=t=>{$('#sum').textContent=t};
 async function loadDisplays(displays,src,want){
  await READY;
@@ -478,6 +493,8 @@ async function loadDisplays(displays,src,want){
 }
 async function fromString(str,fromLink){
  str=String(str).trim();
+ const la=/#a=([A-Za-z0-9_-]+)\s*$/.exec(str);if(la&&!/^!/.test(str)){const s2=await sbLoad(la[1]);return fromString(s2,true)}
+ const ls=/#s=(\S+)\s*$/.exec(str);if(ls&&!/^!/.test(str))str=decodeURIComponent(ls[1]);
  if(!str)throw new Error('Pega primero una cadena.');
  if(!/^!/.test(str))throw new Error('Esto no parece una cadena de WeakAuras (debe empezar por !WA:2! o !). Las cadenas muy antiguas, sin «!», no se pueden leer.');
  let t;try{t=await WACodec.decodeImport(str)}catch(e){throw new Error('No se pudo leer la cadena: '+(e.message||e)+'. Comprueba que esté completa.')}
@@ -524,10 +541,10 @@ async function shareStr(){
 let LAST='';
 $('#bShare').addEventListener('click',async()=>{
  $('#dlm').textContent='';$('#dlp').textContent='Preparando…';$('#dlg').hidden=false;
- try{const s=await shareStr();LAST=s;const url=location.origin+location.pathname+'#s='+encodeURIComponent(s).replace(/%21/g,'!').replace(/%3A/g,':').replace(/%28/g,'(').replace(/%29/g,')');
+ try{const s=await shareStr();LAST=s;const url=base()+'#s='+encodeURIComponent(s).replace(/%21/g,'!').replace(/%3A/g,':').replace(/%28/g,'(').replace(/%29/g,')');
   let link=url,short=false;
   const key=s.length+':'+s.slice(-40);
-  try{const id=SHORT[key]||(SHORT[key]=await sbSave(s,D[cur].n,desc(cur).length));link=location.origin+location.pathname+'#a='+id;short=true}catch(e){console.warn('enlace corto',e)}
+  try{const id=SHORT[key]||(SHORT[key]=await sbSave(s,D[cur].n,desc(cur).length));link=base()+'#a='+id;short=true}catch(e){console.warn('enlace corto',e)}
   $('#dlu').value=link;
   const n=desc(cur).length;
   $('#dlp').textContent=`«${D[cur].n}» (${n} ${n===1?'aura':'auras'}). Quien abra el enlace la verá aquí mismo y podrá copiar la cadena para importarla en el juego.`+(short?'':` No se pudo crear el enlace corto, así que la aura va dentro del enlace (${Math.round(url.length/1000)} mil caracteres)${url.length>1900?'; Discord lo convertirá en un archivo de texto, mejor comparte la cadena':''}.`);
@@ -541,7 +558,42 @@ $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dlg').hidden=t
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#start').hidden&&D.length)$('#start').hidden=true}});
 
 /* ---------- inicio ---------- */
+function fmtDate(ms){try{return new Date(ms).toLocaleString('es',{dateStyle:'short',timeStyle:'short'})}catch(e){return''}}
+async function appBox(){
+ const el=$('#appbox');el.hidden=false;let h='';
+ if(!APP.gameOk)h=`<h3>Elige tu carpeta de World of Warcraft</h3><p style="margin:4px 0 8px">La de Wow.exe. Así leo tus WeakAuras.lua y los iconos y texturas del juego.</p>`;
+ else{h=`<h3>Tus WeakAuras</h3><div class="acc">${APP.accounts.length?APP.accounts.map(a=>`<button class="btn pri" data-acc="${esc(a.account)}">Abrir ${esc(a.account)}</button>`).join(''):'<span style="color:var(--mut)">No encontré ningún WTF\\Account\\…\\SavedVariables\\WeakAuras.lua (¿has entrado al juego con WeakAuras activado?).</span>'}</div>`+
+  (APP.accounts.length?`<small style="color:var(--mut)">${APP.accounts.map(a=>`${esc(a.account)}: ${(a.size/1048576).toFixed(1)} MB, guardado ${fmtDate(a.mtime)}`).join(' · ')}</small>`:'')}
+ h+=`<div class="row"><code>${esc(APP.game||'Sin carpeta elegida')}</code><button class="btn" id="chg">${APP.gameOk?'Cambiar carpeta':'Elegir carpeta'}</button></div>
+ <div id="gsel" ${APP.gameOk?'hidden':''}>
+  <div id="gfound" style="margin-top:10px;color:var(--mut)">Buscando el juego en tus discos…</div>
+  <div class="row"><input id="gpath" placeholder="o pega aquí la ruta, p. ej. D:\\Juegos\\World of Warcraft 3.3.5a" style="flex:1;min-width:240px;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--ink)"><button class="btn" id="guse">Usar esta ruta</button><button class="btn" id="pickg">Buscar con ventana…</button></div>
+ </div>`;
+ el.innerHTML=h;
+ const setGame=async(path)=>{busy(true,'Comprobando la carpeta…');try{const j=await(await fetch('api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json();if(j.ok){APP=await(await fetch('api/status',{cache:'no-store'})).json();for(const k in KNOWN)delete KNOWN[k];appBox();busy(false,'')}else busy(false,j.error)}catch(e){busy(false,String(e))}};
+ const search=async()=>{const gf=$('#gfound');try{const j=await(await fetch('api/find',{cache:'no-store'})).json();const g=(j.games||[]).filter(x=>x!==APP.game);
+  if(!g.length){gf.textContent='No lo encontré automáticamente. Pega la ruta de la carpeta donde está Wow.exe o búscala con la ventana.';return}
+  gf.innerHTML='Encontrado:'+g.map(x=>`<div class="row" style="margin-top:4px"><button class="btn pri" data-g="${esc(x)}">Usar</button><code>${esc(x)}</code></div>`).join('');
+  gf.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>setGame(b.dataset.g))}catch(e){gf.textContent=''}};
+ $('#chg').onclick=()=>{const g=$('#gsel');g.hidden=!g.hidden;if(!g.hidden)search()};
+ if(!APP.gameOk)search();
+ $('#guse').onclick=()=>{const v=$('#gpath').value.trim();if(v)setGame(v)};
+ $('#gpath').onkeydown=e=>{if(e.key==='Enter')$('#guse').click()};
+ el.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{busy(true,'Leyendo WeakAuras.lua de '+b.dataset.acc+'…');try{const t=await(await fetch('api/wa?account='+encodeURIComponent(b.dataset.acc),{cache:'no-store'})).text();await fromLua(t,'WeakAuras.lua de '+b.dataset.acc);busy(false,'')}catch(e){busy(false,e.message)}});
+ $('#pickg').onclick=async()=>{busy(true,'Elige la carpeta en la ventana que se ha abierto (puede quedar detrás de esta)…');try{const j=await(await fetch('api/game')).json();if(j.ok){APP=await(await fetch('api/status',{cache:'no-store'})).json();for(const k in KNOWN)delete KNOWN[k];appBox();busy(false,'')}else busy(false,j.error==='cancelado'?'':j.error)}catch(e){busy(false,String(e))}};
+}
+async function appInit(){
+ await APPQ;if(!APP)return;
+ document.title='WeakAuras Visor';
+ {const ob=$('#bOpen'),nb=ob.cloneNode(true);ob.replaceWith(nb);nb.textContent='Mis WeakAuras';nb.onclick=()=>{$('#start').hidden=false;appBox()}}
+ $('#sth').textContent='Visor de WeakAuras para PC';$('.priv').textContent='El programa lee tus WeakAuras.lua y los iconos y texturas directamente de tu carpeta del juego, solo en tu PC. Al pulsar «Compartir», la cadena de esa aura se guarda en el servidor del visor para darte un enlace corto; nada más se envía. Proyecto no oficial, sin relación con Blizzard ni con WeakAuras.';
+ appBox();
+ setInterval(()=>fetch('api/ping').catch(()=>{}),5000);fetch('api/ping').catch(()=>{});
+ try{const r=await fetch('https://api.github.com/repos/Crok2765/WeakAuras-Visor/releases/latest');if(r.ok){const j=await r.json();const v=String(j.tag_name||'').replace(/^v/i,'');
+  const nv=x=>x.split('.').map(Number);const a=nv(v),b=nv(APP.version);if(v&&(a[0]>b[0]||a[0]===b[0]&&(a[1]>b[1]||a[1]===b[1]&&a[2]>b[2]))){const d=document.createElement('div');d.id='upd';d.innerHTML=`Hay una versión nueva del programa (${esc(v)}). <a href="${esc(j.html_url)}" target="_blank" rel="noopener">Descargarla</a>`;document.body.prepend(d)}}}catch(e){}
+}
 async function boot(){
+ await appInit();
  const a=/^#a=([A-Za-z0-9_-]+)$/.exec(location.hash);
  if(a){$('#start').hidden=false;busy(true,'Cargando la aura del enlace…');
   try{const str=await sbLoad(a[1]);await fromString(str,true);SHORT[str.length+':'+str.slice(-40)]=a[1];busy(false,'')}catch(e){busy(false,e.message)}return}
