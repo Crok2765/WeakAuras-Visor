@@ -6,9 +6,9 @@ Página web para ver cómo se verá una WeakAura **antes de importarla** en WoW 
 - Se dibuja en una pantalla de juego simulada (1920×1080 o 1366×768): iconos, barras, textos, texturas, grupos y grupos dinámicos.
 - Pulsa un elemento para verlo solo y consultar sus disparadores, condiciones de carga y anclaje.
 - Las auras de clase se pueden filtrar por rama de talentos.
-- **Compartir** genera un enlace con la cadena dentro (`…/#s=!WA:2!…`). Quien lo abre ve la aura y puede copiar la cadena para importarla.
+- **Compartir** guarda la cadena en Supabase y da un enlace corto (`…/#a=k3f9a2b1`). Quien lo abre ve la aura y puede copiar la cadena para importarla. Si el servidor no responde, el enlace lleva la cadena dentro (`…/#s=!WA:2!…`).
 
-Todo funciona en el navegador: no hay servidor ni base de datos y los archivos que se abren no se suben a ningún sitio.
+Todo se lee en el navegador: los archivos que se abren no se suben a ningún sitio. Lo único que se envía es la cadena de la aura que alguien decide compartir, a la tabla `shares` de Supabase (solo se puede guardar y leer, no modificar ni borrar).
 
 ## Publicarla con GitHub Pages
 
