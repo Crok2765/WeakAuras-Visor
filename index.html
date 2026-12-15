@@ -86,7 +86,7 @@ aside{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
  <textarea id="ta" placeholder="Pega aquí la cadena de la WeakAura…" aria-label="Cadena de importación"></textarea>
  <div class="row"><button class="btn pri" id="go">Ver la aura</button><span id="err" role="alert"></span></div>
  <div id="drop" tabindex="0" role="button">Arrastra aquí tu <b>WeakAuras.lua</b> o pulsa para elegirlo<small>Está en WTF\Account\TU_CUENTA\SavedVariables\WeakAuras.lua</small></div>
- <p class="priv">Todo se lee dentro de tu navegador: tus archivos no se suben a ningún servidor. Al compartir, la cadena del aura va dentro del propio enlace. Los iconos de hechizos se cargan de wow.zamimg.com. Proyecto no oficial, sin relación con Blizzard ni con WeakAuras.</p>
+ <p class="priv">Todo se lee dentro de tu navegador: tus archivos no se suben a ningún servidor. Al pulsar «Compartir», la cadena de esa aura se guarda en el servidor del visor para darte un enlace corto; nada más se envía. Los iconos de hechizos se cargan de wow.zamimg.com. Proyecto no oficial, sin relación con Blizzard ni con WeakAuras.</p>
 </div></div>
 <div id="dlg" hidden><div class="card" role="dialog" aria-labelledby="dlh">
  <h2 id="dlh">Compartir</h2>
@@ -510,6 +510,11 @@ for(const el of[document.body]){el.addEventListener('dragover',e=>{e.preventDefa
  el.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('on');const f=e.dataTransfer.files[0];if(f)readFile(f);else{const t=e.dataTransfer.getData('text');if(t){$('#ta').value=t;$('#go').click()}}})}
 
 /* ---------- compartir ---------- */
+const SB_URL='https://tiajzygavzbhmsuqikkb.supabase.co/rest/v1/shares',SB_KEY='sb_publishable_3bwKz-UnB_5jHues18NxgA_tT5taRzF';
+async function sbSave(str,name,n){const r=await fetch(SB_URL+'?select=id',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({str,name:String(name).slice(0,200),n})});
+ if(!r.ok)throw new Error('servidor '+r.status);const j=await r.json();return j[0].id}
+async function sbLoad(id){const r=await fetch(SB_URL+'?select=str&id=eq.'+encodeURIComponent(id),{headers:{apikey:SB_KEY}});if(!r.ok)throw new Error('No se pudo conectar con el servidor ('+r.status+').');const j=await r.json();if(!j.length)throw new Error('Ese enlace no existe o se ha borrado.');return j[0].str}
+const SHORT={};
 async function shareStr(){
  if(cur==='ALL')return null;
  const id=D[cur].n;
@@ -520,9 +525,12 @@ let LAST='';
 $('#bShare').addEventListener('click',async()=>{
  $('#dlm').textContent='';$('#dlp').textContent='Preparando…';$('#dlg').hidden=false;
  try{const s=await shareStr();LAST=s;const url=location.origin+location.pathname+'#s='+encodeURIComponent(s).replace(/%21/g,'!').replace(/%3A/g,':').replace(/%28/g,'(').replace(/%29/g,')');
-  $('#dlu').value=url;
+  let link=url,short=false;
+  const key=s.length+':'+s.slice(-40);
+  try{const id=SHORT[key]||(SHORT[key]=await sbSave(s,D[cur].n,desc(cur).length));link=location.origin+location.pathname+'#a='+id;short=true}catch(e){console.warn('enlace corto',e)}
+  $('#dlu').value=link;
   const n=desc(cur).length;
-  $('#dlp').textContent=`«${D[cur].n}» (${n} ${n===1?'aura':'auras'}). Quien abra el enlace la verá aquí mismo y podrá copiar la cadena para importarla en el juego.`+(url.length>30000?` El enlace es largo (${Math.round(url.length/1000)} mil caracteres): si tu chat lo corta, comparte la cadena y que la peguen en esta página.`:'');
+  $('#dlp').textContent=`«${D[cur].n}» (${n} ${n===1?'aura':'auras'}). Quien abra el enlace la verá aquí mismo y podrá copiar la cadena para importarla en el juego.`+(short?'':` No se pudo crear el enlace corto, así que la aura va dentro del enlace (${Math.round(url.length/1000)} mil caracteres)${url.length>1900?'; Discord lo convertirá en un archivo de texto, mejor comparte la cadena':''}.`);
   if(SRC.kind==='lua')$('#dlp').textContent+=' La cadena se ha generado desde tu WeakAuras.lua; impórtala en el juego para comprobarla antes de difundirla.';
  }catch(e){$('#dlp').textContent='No se pudo generar: '+(e.message||e)}});
 const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);$('#dlm').textContent=m}catch(e){$('#dlu').select();$('#dlm').textContent='Selecciónalo y cópialo con Ctrl+C'}};
@@ -534,11 +542,14 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlg
 
 /* ---------- inicio ---------- */
 async function boot(){
+ const a=/^#a=([A-Za-z0-9_-]+)$/.exec(location.hash);
+ if(a){$('#start').hidden=false;busy(true,'Cargando la aura del enlace…');
+  try{const str=await sbLoad(a[1]);await fromString(str,true);SHORT[str.length+':'+str.slice(-40)]=a[1];busy(false,'')}catch(e){busy(false,e.message)}return}
  const m=/^#s=(.+)$/.exec(location.hash);
  if(m){$('#start').hidden=false;busy(true,'Cargando la aura del enlace…');
   try{await fromString(decodeURIComponent(m[1]),true);busy(false,'')}catch(e){busy(false,e.message)}}
 }
-addEventListener('hashchange',()=>{if(/^#s=/.test(location.hash)&&!(SRC&&SRC.kind==='str'&&location.hash.includes(encodeURIComponent(SRC.str).slice(0,40))))boot()});
+addEventListener('hashchange',()=>{if(/^#a=/.test(location.hash)){boot();return}if(/^#s=/.test(location.hash)&&!(SRC&&SRC.kind==='str'&&location.hash.includes(encodeURIComponent(SRC.str).slice(0,40))))boot()});
 window.WA_LOAD={fromString,fromLua};
 boot();
 
