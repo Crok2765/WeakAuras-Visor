@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visor de WeakAuras 3.3.5a</title>
+<meta name="claude:search" content="Visor de WeakAuras para WoW 3.3.5a: se pega una cadena de importación o se abre un archivo WeakAuras.lua. Se elige un grupo o aura en la lista y se ve dibujado en una pantalla de juego simulada, con iconos, barras, textos y texturas aproximados. Al pulsar un elemento se ven sus disparadores, condiciones de carga y posición. Parecido al modo de edición de WeakAuras.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--line:#2a2f3a;--ink:#e8eaef;--mut:#9aa3b2;--acc:#7cc7ff;--acc2:#c8a2ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;background:linear-gradient(90deg,#141a26,#0f1115)}
+h1{font:700 30px/1.05 Cinzel,serif;margin:0;color:#dfeeff;letter-spacing:.5px}
+#sum{color:var(--mut);font-size:14px}
+.hb{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:#0f1115;cursor:pointer;font-weight:500}.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);color:#0b1220;border-color:var(--acc);font-weight:600}.btn:disabled{opacity:.45;cursor:default}
+#start{position:fixed;inset:0;z-index:50;background:#0b0d12f2;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+#start[hidden],#dlg[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;padding:24px 26px;box-shadow:0 20px 60px #000a}
+.card h2{font:700 26px/1.15 Cinzel,serif;margin:0 0 6px;color:#dfeeff}
+.card p{color:var(--mut);margin:6px 0 14px}
+#drop{border:2px dashed #3a4458;border-radius:12px;padding:20px;text-align:center;margin:12px 0;cursor:pointer}#drop.on{border-color:var(--acc);background:#7cc7ff10}
+#drop small{display:block;color:var(--mut);margin-top:4px;font-size:13px}
+textarea{width:100%;min-height:120px;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+#err{color:#ff9a7a;font-size:14px;min-height:1.2em}
+.priv{font-size:12.5px;color:var(--mut);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+#dlg{position:fixed;inset:0;z-index:60;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px}
+#dlg input{width:100%;background:#0f1115;border:1px solid var(--line);border-radius:8px;padding:9px;font:13px ui-monospace,monospace}
+</style>
+<header><h1>Visor de WeakAuras</h1><span id="sum">WoW 3.3.5a · mira cómo se ve una aura antes de importarla</span>
+<span class="hb"><button class="btn" id="bOpen">Abrir WeakAuras.lua</button><button class="btn" id="bPaste">Pegar cadena</button><button class="btn pri" id="bShare" disabled>Compartir</button></span>
+<input type="file" id="file" accept=".lua,.txt" hidden></header>
+
+<style>
+main{display:grid;grid-template-columns:250px minmax(0,1fr) 320px;height:calc(100vh - 64px);min-height:560px}
+aside{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
+#right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column}
+#q{width:calc(100% - 20px);margin:10px;padding:9px 11px;font-size:16px;background:#0f1115;border:1px solid var(--line);border-radius:6px}
+#list button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:none;padding:9px 12px;min-height:44px;align-items:center;cursor:pointer;border-left:3px solid transparent}
+#list button:hover{background:#1e232c}
+#list button.on{background:#1d2a3a;border-left-color:var(--acc)}
+#list small{color:var(--mut);flex:none}
+.cen{display:flex;flex-direction:column;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.bar label{display:flex;gap:6px;align-items:center;cursor:pointer;min-height:36px}
+.bar select{background:#0f1115;border:1px solid var(--line);border-radius:6px;padding:6px}
+.sb{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#0f1115;cursor:pointer}.sb.on{background:var(--acc);color:#0b1220;border-color:var(--acc);font-weight:600}
+.zb{min-width:36px;height:36px;margin-left:4px;background:#0f1115;border:1px solid var(--line);border-radius:6px;cursor:pointer}.zb:hover{border-color:var(--acc)}
+#view{cursor:grab}
+#title{font:600 18px/1.2 Inter;margin-right:auto}
+#note{color:var(--mut);font-size:13px;padding:6px 14px}
+#view{flex:1;position:relative;overflow:hidden;background:#07080b}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;
+ background:radial-gradient(ellipse at 50% 40%,#263146 0,#141a26 55%,#0a0d13 100%);
+ box-shadow:0 0 0 1px #3a4458}
+#stage.fit{overflow:visible}
+#stage::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:64px 64px;pointer-events:none}
+.cx{position:absolute;background:#7cc7ff22;pointer-events:none}
+.it{position:absolute;cursor:pointer}
+.it:hover{outline:1px solid #fff9;z-index:5}
+.it.sel{outline:2px solid var(--acc);outline-offset:1px;z-index:6}
+.it.hl{outline:1px dashed var(--acc2)}
+.gf{position:absolute;border:1px dashed #c8a2ff66;pointer-events:none}
+.altb{position:absolute;transform:translate(-60%,-60%);z-index:9;font:600 11px/1 Inter;padding:3px 6px;border-radius:9px;border:1px solid #ffd76a;background:#2a2410;color:#ffd76a;cursor:pointer;white-space:nowrap}.altb:hover{background:#ffd76a;color:#1a1400}
+.ffr{position:absolute;border:1px dashed #9fd0ff55;background:#9fd0ff0d;pointer-events:none}.ffr span{position:absolute;left:4px;top:2px;font:11px Inter;color:#9fd0ffaa;white-space:nowrap}
+.gf span{position:absolute;left:0;top:-15px;font:11px Inter;color:#c8a2ffcc;white-space:nowrap}
+.tx{position:absolute;white-space:pre;font-family:"Roboto Condensed",sans-serif;font-weight:700;line-height:1.1;pointer-events:none}
+.it.text{white-space:pre;font-family:"Roboto Condensed",sans-serif;font-weight:700;line-height:1.1}
+.lab{opacity:.62;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font:600 9px/1.05 Inter;color:#fff;text-shadow:0 1px 2px #000;overflow:hidden;padding:2px;word-break:break-all;pointer-events:none}
+@media(max-width:1000px){main{grid-template-columns:1fr;height:auto}aside{max-height:260px}#view{height:62vh}}
+</style>
+<div id="start"><div class="card" role="dialog" aria-labelledby="sth">
+ <h2 id="sth">Mira tus WeakAuras antes de importarlas</h2>
+ <p>Pega una cadena de importación (<code>!WA:2!…</code>) o abre tu archivo <code>WeakAuras.lua</code>. Se dibujan en una pantalla de juego simulada, con sus iconos, barras, textos y grupos, y puedes compartir un enlace para que otros las vean.</p>
+ <textarea id="ta" placeholder="Pega aquí la cadena de la WeakAura…" aria-label="Cadena de importación"></textarea>
+ <div class="row"><button class="btn pri" id="go">Ver la aura</button><span id="err" role="alert"></span></div>
+ <div id="drop" tabindex="0" role="button">Arrastra aquí tu <b>WeakAuras.lua</b> o pulsa para elegirlo<small>Está en WTF\Account\TU_CUENTA\SavedVariables\WeakAuras.lua</small></div>
+ <p class="priv">Todo se lee dentro de tu navegador: tus archivos no se suben a ningún servidor. Al compartir, la cadena del aura va dentro del propio enlace. Los iconos de hechizos se cargan de wow.zamimg.com. Proyecto no oficial, sin relación con Blizzard ni con WeakAuras.</p>
+</div></div>
+<div id="dlg" hidden><div class="card" role="dialog" aria-labelledby="dlh">
+ <h2 id="dlh">Compartir</h2>
+ <p id="dlp"></p>
+ <label style="font-size:13px;color:var(--mut)">Enlace para ver la aura</label><input id="dlu" readonly>
+ <div class="row"><button class="btn pri" id="cpU">Copiar enlace</button><button class="btn" id="cpS">Copiar cadena de importación</button><button class="btn" id="dlx">Cerrar</button><span id="dlm" style="color:var(--acc);font-size:14px"></span></div>
+</div></div>
+<main>
+<aside><input id="q" type="search" placeholder="Buscar grupo o aura…" aria-label="Buscar"><div id="list"></div></aside>
+<section class="cen">
+ <div class="bar">
+  <span id="title"></span>
+  <label><input type="checkbox" id="fit" checked> Ajustar al contenido</label>
+  <label><input type="checkbox" id="gfr"> Marcos de grupo</label>
+  <label><input type="checkbox" id="branch" checked> Aislar lo que pulso</label><button class="zb" id="all" style="padding:0 10px">Ver todo</button>
+  <label><input type="checkbox" id="lim" checked> Límite de grupos dinámicos</label>
+  <label title="Agrupa las auras que ocupan el mismo sitio (solo se ve una, con un botón para pasar a la siguiente) y en los grupos dinámicos muestra las siempre visibles más 3 avisos temporales."><input type="checkbox" id="real" checked> Vista realista</label>
+  <span id="specs" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+  <span><button class="zb" id="zo" aria-label="Alejar">−</button><button class="zb" id="zi" aria-label="Acercar">+</button><button class="zb" id="zr">Centrar</button></span>
+  <label title="Posición aproximada de los marcos de unidad a los que se anclan algunas auras">Marcos <select id="elvp"><option value="Tank/Dps">ElvUI Tank/Dps</option><option value="Heal">ElvUI Heal</option><option value="">Blizzard</option></select></label>
+  <label>Pantalla <select id="res"><option value="1920x1080">1920×1080 (pixel perfect)</option><option value="1366x768">1366×768 (escala UI 1)</option></select></label>
+ </div>
+ <div id="note"></div>
+ <div id="view"><div id="stage"></div></div>
+</section>
+<aside id="right">
+ <style>
+ #tree{flex:1;overflow:auto;padding:8px 6px;font-size:13px;border-bottom:1px solid var(--line)}
+ #tree details{margin-left:10px}
+ #tree summary{list-style:none;cursor:pointer}
+ #tree summary::-webkit-details-marker{display:none}
+ #tree button{border:0;background:none;text-align:left;padding:3px 6px;border-radius:4px;cursor:pointer;width:100%;display:flex;gap:6px}
+ #tree button:hover{background:#1e232c}
+ #tree button.on{background:#1d2a3a;color:#fff}
+ #tree .leaf{margin-left:10px}
+ #tree i{font-style:normal;color:var(--mut);flex:none;width:14px;text-align:center}
+ #info{flex:none;max-height:48%;overflow:auto;padding:12px 14px;font-size:13.5px}
+ #info h2{font:600 16px/1.25 Inter;margin:0 0 6px;word-break:break-word}
+ #info dt{color:var(--mut);margin-top:8px;font-size:12.5px}
+ #info dd{margin:2px 0 0}
+ #info ul{margin:2px 0 0;padding-left:18px}
+ #info a{color:var(--acc)}
+ </style>
+ <div id="tree"></div>
+ <div id="info"><p style="color:var(--mut)">Pulsa un elemento en la pantalla o en el árbol para verlo solo y ver sus detalles. Pulsa en vacío, «Ver todo» o Esc para volver a verlo todo.</p></div>
+</aside>
+</main>
+
+<script src="js/wa-codec.js"></script>
+<script src="js/wa-extract.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const TN={icon:'Icono',aurabar:'Barra',text:'Texto',texture:'Textura',progresstexture:'Textura de progreso',group:'Grupo',dynamicgroup:'Grupo dinámico',empty:'Vacía',model:'Modelo 3D'};
+const TG={icon:'■',aurabar:'▬',text:'T',texture:'◆',progresstexture:'◔',group:'▸',dynamicgroup:'⇣',empty:'□',model:'⬡'};
+const AFN={SELECTFRAME:'un marco elegido',NAMEPLATE:'las placas de nombre',CUSTOM:'un marco personalizado',UNITFRAME:'los marcos de unidad',MOUSE:'el ratón',UIPARENT:'UIParent'};
+let TI={};const tkey=n=>String(n||'').replace(/\//g,'\\').split('\\').pop().replace(/\.(tga|blp)$/i,'').toLowerCase();
+const ZAM=n=>`url("https://wow.zamimg.com/images/wow/icons/large/${encodeURIComponent(n)}.jpg") center/cover no-repeat`;
+const isIconPath=n=>/(^|[\\/])icons[\\/]/i.test(String(n||''));
+const TX=(n,icon)=>{if(n==null||n==='')return null;const v=TI.t&&TI.t[tkey(n)];
+ if(!v){if(icon||isIconPath(n)){const k=tkey(n);return /^[a-z0-9_\-]+$/.test(k)&&!/^\d+$/.test(k)?ZAM(k):null}return null}const[f,cs,rs]=TI.m[v[0]];return`url("${f}") ${cs>1?v[1]/(cs-1)*100:0}% ${rs>1?v[2]/(rs-1)*100:0}%/${cs*100}% ${rs*100}% no-repeat`};const TXG=n=>{const v=TI.t&&TI.t[tkey(n)];return v&&v[3]};
+const PHB=k=>{const h=hash(k||'?')%360;return`linear-gradient(135deg,hsl(${h} 50% 42%),hsl(${(h+50)%360} 55% 16%))`};
+let NAME=new Map();let SPEC=0,CLS=null;
+const SPN={WARRIOR:['Armas','Furia','Protección'],PALADIN:['Sagrado','Protección','Reprensión'],HUNTER:['Bestias','Puntería','Supervivencia'],ROGUE:['Asesinato','Combate','Sutileza'],PRIEST:['Disciplina','Sagrado','Sombra'],DEATHKNIGHT:['Sangre','Escarcha','Profano'],SHAMAN:['Elemental','Mejora','Restauración'],MAGE:['Arcano','Fuego','Escarcha'],WARLOCK:['Aflicción','Demonología','Destrucción'],DRUID:['Equilibrio','Feral','Restauración']};
+const vis=i=>!(SPEC&&D[i].tb&&!D[i].tb.includes(SPEC));let D=[],top=[],cur=null,sel=null,W=1920,H=1080;
+const PF={CENTER:[.5,.5],TOP:[.5,1],BOTTOM:[.5,0],LEFT:[0,.5],RIGHT:[1,.5],TOPLEFT:[0,1],TOPRIGHT:[1,1],BOTTOMLEFT:[0,0],BOTTOMRIGHT:[1,0]};
+const pf=p=>PF[p]||PF.CENTER;
+const rgba=(c,a=1)=>c?`rgba(${c[0]*255|0},${c[1]*255|0},${c[2]*255|0},${(c[3]??1)*a})`:'transparent';
+const hash=s=>{let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function txtSize(t,fs){const ls=String(t).replace(/\|c[0-9a-fA-F]{8}|\|r/g,'').split(/\n|\|n/);return[Math.max(1,...ls.map(l=>l.length))*fs*.5,ls.length*fs*1.15]}
+
+/* layout: returns bbox [l,b,r,t]; pushes draw items into out (screen coords, origin centre, y up) */
+function lay(i,tx,ty,s,out,depth,spo){
+ const r=D[i];
+ if(r.t==='group'||r.t==='dynamicgroup'){
+  const s2=s*(r.sc||1);let bb=null;const kids=[];
+  const add=b=>{if(!b)return;bb=bb?[Math.min(bb[0],b[0]),Math.min(bb[1],b[1]),Math.max(bb[2],b[2]),Math.max(bb[3],b[3])]:b.slice()};
+  if(r.t==='group'){
+   const real=$('#real').checked,heads=[];
+   for(const c of r.c||[]){if(!vis(c))continue;const tmp=[];const[ax2,ay2]=anchorT(c,tx,ty,s2,tmp);const b=lay(c,ax2,ay2,s2,tmp,depth+1);
+    let h=null;const tc=D[c].t,kind=(tc==='dynamicgroup'||tc==='group')?'g':tc;
+    if(real&&b){
+     for(const H of heads){if(H.kind!==kind)continue;const ox=Math.min(H.b[2],b[2])-Math.max(H.b[0],b[0]),oy=Math.min(H.b[3],b[3])-Math.max(H.b[1],b[1]);
+      const aA=(H.b[2]-H.b[0])*(H.b[3]-H.b[1]),aB=(b[2]-b[0])*(b[3]-b[1]);if(ox>0&&oy>0&&ox*oy>=.6*Math.max(1,Math.min(aA,aB))&&Math.min(aA,aB)>=.4*Math.max(aA,aB)){h=H;break}}}
+    if(!b){kids.push(...tmp);continue}
+    if(h){h.m.push({c,tmp,b})}else heads.push({kind,b,m:[{c,tmp,b}]})}
+   for(const H of heads){const n=H.m.length;let k=0;if(n>1){k=(ALT[H.m[0].c]||0)%n}
+    const M=H.m[k];kids.push(...M.tmp);add(M.b);
+    if(n>1&&M.b)kids.push({i:M.c,k:'alt',l:M.b[2]-1,b:M.b[3]-1,w:1,h:1,s:s2,head:H.m[0].c,idx:k,n,names:H.m.map(x=>D[x.c].n)})}
+  }
+  else{
+   // WeakAuras DynamicGroup: every child is anchored by the GROUP's selfPoint to a control point at (x,y) from the group's own selfPoint
+   let cs=(r.c||[]).filter(vis);
+   if($('#real').checked){let t=0;const isP=c=>D[c].pe||((D[c].t==='group'||D[c].t==='dynamicgroup'));cs=cs.filter(c=>isP(c)||(t++<3))}
+   if(r.lim&&$('#lim').checked)cs=cs.slice(0,r.lim);
+   const gsp=r.sp||'TOPLEFT';
+   const ms=cs.map(c=>{const tmp=[];const b=lay(c,0,0,s2,tmp,depth+1,gsp)||[0,0,0,0];const isG=D[c].t==='group'||D[c].t==='dynamicgroup';
+    const w=isG?b[2]-b[0]:(D[c].t==='text'?b[2]-b[0]:(D[c].w??32)*s2),h=isG?b[3]-b[1]:(D[c].t==='text'?b[3]-b[1]:(D[c].h??32)*s2);return{c,w,h}});
+   const sp=(r.sp2||0)*s2,st=(r.stg||0)*s2,g=r.gr,n=ms.length;const pos=[];
+   const coef=(al,v)=>al==='LEFT'?(v<0?1:0):al==='RIGHT'?(v>0?1:0):.5;
+   if(g==='DOWN'||g==='UP'){let x=-(n-1)*st*(g==='DOWN'?coef(r.aln,st):1-coef(r.aln,st)),y=0;for(const m of ms){pos.push([x,y]);x+=st;y+=(g==='DOWN'?-1:1)*(m.h+sp)}}
+   else if(g==='RIGHT'||g==='LEFT'){const sg=g==='LEFT'?-st:st;let x=0,y=g==='LEFT'?(n-1)*sg*coef(r.aln,r.stg||0):-(n-1)*sg*(1-coef(r.aln,r.stg||0));for(const m of ms){pos.push([x,y]);x+=(g==='LEFT'?-1:1)*(m.w+sp);y+=sg}}
+   else if(g==='HORIZONTAL'){const tw=ms.reduce((a,m)=>a+m.w,0)+(n-1)*sp;let x=-tw/2,y=-(st*(n-1)/2);for(const m of ms){x+=m.w/2;pos.push([x,y]);x+=m.w/2+sp;y+=st}}
+   else if(g==='VERTICAL'){const th=ms.reduce((a,m)=>a+m.h,0)+(n-1)*sp;let y=-th/2,x=-(-st*(n-1)/2);for(const m of ms){y+=m.h/2;pos.push([x,y]);y+=m.h/2+sp;x-=st}}
+   else if(g==='CIRCLE'||g==='COUNTERCIRCLE'){const R=(r.rad||0)*s2,arc=(r.full?360:(r.arc||360))*Math.PI/180,sa=(r.rot2||0)*Math.PI/180;const d=n<=1?0:(r.full?arc/n:arc/(n-1))*(g==='CIRCLE'?-1:1);ms.forEach((m,k)=>pos.push([R*Math.cos(sa+d*k),R*Math.sin(sa+d*k)]))}
+   else if(g==='GRID'){const gt=r.gt||'RD',gw=Math.max(1,r.gw||5),rowFirst=/^[RLH]/.test(gt),rowMul=gt.includes('D')?-1:1,colMul=gt.includes('L')?-1:1;
+    let pc=0,sc=0,smax=0,start=0;
+    ms.forEach((m,k)=>{const P=rowFirst?[pc,sc]:[sc,pc];pos.push(P);smax=Math.max(smax,rowFirst?m.h:m.w);pc+=(rowFirst?(m.w+(r.cs||0)*s2)*colMul:(m.h+(r.rs||0)*s2)*rowMul);
+     if((k+1)%gw===0||k===n-1){if(gt[0]==='H'||gt[0]==='V'){const ax=gt[0]==='H'?0:1;const vs=pos.slice(start).map(p=>p[ax]);const off=(Math.max(...vs)-Math.min(...vs))/2;for(let j=start;j<=k;j++)pos[j][ax]-=off}
+      pc=0;sc+=(rowFirst?(smax+(r.rs||0)*s2)*rowMul:(smax+(r.cs||0)*s2)*colMul);smax=0;start=k+1}})}
+   else if(g==='CUSTOM'&&r.cg){const q=r.cg;ms.forEach((m,k)=>{if(q.max&&k>=q.max){pos.push(null);return}
+     if(q.t==='lin')pos.push([0,(q.sp*(k+1)+q.y0)*s2]);
+     else{const nn=Math.max(1,q.n),N=Math.min(n,q.max||1e9),row=Math.floor(k/nn),inRow=Math.min(nn,N-row*nn),col=k%nn+1,mid=inRow/2;
+      const sh=(q.fx?q.fx*s2:ms[0].w+q.sh*s2),sv=(q.fy?q.fy*s2:ms[0].h+q.sv*s2);pos.push([q.hg*(sh*(col-mid)-sh/2),q.vg*row*sv])}})}
+   else{let y=0;for(const m of ms){pos.push([0,y]);y-=m.h+sp}}
+   ms.forEach((m,k)=>{const P=pos[k];if(!P)return;add(lay(m.c,tx+P[0],ty+P[1],s2,kids,depth+1,gsp))});
+  }
+  if(bb&&r.bd){const o=(r.bd[3]||0)*s2;out.push({i,k:'bd',l:bb[0]-o,b:bb[1]-o,w:bb[2]-bb[0]+2*o,h:bb[3]-bb[1]+2*o,s:s2})}
+  out.push(...kids);
+  if(bb){out.push({i,k:'gf',l:bb[0],b:bb[1],w:bb[2]-bb[0],h:bb[3]-bb[1],s:s2,depth});POS[i]={l:bb[0],b:bb[1],w:bb[2]-bb[0],h:bb[3]-bb[1]}}
+  return bb;
+ }
+ const f=pf(spo||r.sp);
+ if(r.t==='text'){const fs=(r.fs||12)*s,[w,h]=txtSize(r.txt||' ',fs);const l=tx-f[0]*w,b=ty-f[1]*h;out.push({i,k:'text',l,b,w,h,s,ax:tx,ay:ty,fx:f[0],fy:f[1]});POS[i]={l,b,w,h};return[l,b,l+w,b+h]}
+ const w=(r.w??32)*s,h=(r.h??32)*s,l=tx-f[0]*w,b=ty-f[1]*h;
+ out.push({i,k:r.t,l,b,w,h,s});POS[i]={l,b,w,h};return[l,b,l+w,b+h];
+}
+/* frames that auras anchor to (approximate ElvUI / Blizzard positions) */
+const ELV={"Tank/Dps": {"ElvUF_Player": ["BOTTOM", "BOTTOM", -310.0, 318.0, 200, 35], "ElvUF_Target": ["BOTTOM", "BOTTOM", 273.0, 313.0, 200, 35], "ElvUF_Focus": ["BOTTOMLEFT", "BOTTOMLEFT", 550.0, 249.0, 100, 30], "ElvUF_Pet": ["BOTTOMLEFT", "BOTTOMLEFT", 550.0, 281.0, 100, 30], "ElvUF_TargetTarget": ["BOTTOM", "BOTTOM", 244.0, 271.0, 140, 30], "ElvUF_FocusTarget": ["TOPLEFT", "TOPLEFT", 609.0, -272.0, 70, 30], "Minimap": ["TOPRIGHT", "TOPRIGHT", -4.0, -4.0, 180, 180]}, "Heal": {"ElvUF_Player": ["BOTTOM", "BOTTOM", -310.0, 173.0, 200, 35], "ElvUF_Target": ["BOTTOM", "BOTTOM", 298.0, 176.0, 200, 35], "ElvUF_Focus": ["BOTTOMLEFT", "BOTTOMLEFT", 548.0, 133.0, 100, 30], "ElvUF_Pet": ["BOTTOMLEFT", "BOTTOMLEFT", 548.0, 98.0, 100, 30], "ElvUF_TargetTarget": ["BOTTOM", "BOTTOM", 270.0, 132.0, 140, 30], "ElvUF_FocusTarget": ["TOPLEFT", "TOPLEFT", 609.0, -272.0, 70, 30], "Minimap": ["TOPRIGHT", "TOPRIGHT", -4.0, -4.0, 180, 180]}};let ELVP='Tank/Dps';
+const elvRect=k=>{const f=(ELV[ELVP]||{})[k];if(!f)return null;const P=pf(f[1]),Q=pf(f[0]);const px=(P[0]-.5)*W+f[2],py=(P[1]-.5)*H+f[3];return{l:px-Q[0]*f[4],b:py-Q[1]*f[5],w:f[4],h:f[5]}};
+const ELVN={ElvUF_Player:'Marco jugador (ElvUI)',ElvUF_Target:'Marco objetivo (ElvUI)',ElvUF_Focus:'Marco foco (ElvUI)',ElvUF_Pet:'Marco mascota (ElvUI)',ElvUF_TargetTarget:'Objetivo del objetivo (ElvUI)',ElvUF_FocusTarget:'Objetivo del foco (ElvUI)',Minimap:'Minimapa'};
+const MISSING=new Set();
+const FAKE={ElvUF_Player:[-280,-220,240,46,'Marco jugador'],ElvUF_Target:[280,-220,240,46,'Marco objetivo'],ElvUF_Focus:[430,-90,190,36,'Marco foco'],ElvUF_Pet:[-280,-262,130,22,'Marco mascota'],ElvUF_TargetTarget:[470,-220,130,24,'Objetivo del objetivo'],Minimap:[()=>W/2-110,()=>H/2-110,180,180,'Minimapa'],PlayerFrame:[-280,-220,240,46,'Marco jugador'],TargetFrame:[280,-220,240,46,'Marco objetivo'],NAMEPLATE:[0,140,130,16,'Placa de nombre'],UNITFRAME:[-280,-220,240,46,'Marco de unidad'],MOUSE:[0,0,2,2,'Ratón']};
+const FR={};let FRbusy={};let POS={},RBUSY={};const ALT={};
+function frameRect(r,out){
+ let key=r.af==='SELECTFRAME'||r.af==='CUSTOM'?(r.ff||''):r.af;
+ if(FR[key]!==undefined)return FR[key];
+ const m=/^WeakAuras:(.+)$/.exec(key);
+ if(m){const j=NAME.get(m[1]);if(j==null){MISSING.add(m[1]);return null}
+  if(!POS[j]){let rt=j;while(D[rt].p!=null)rt=D[rt].p;if(!RBUSY[rt]){RBUSY[rt]=1;place(rt,[])}}
+  return POS[j]||null}
+ if(m){MISSING.add(m[1]);return FR[key]=null}
+ const er=elvRect(key);if(er)return FR[key]={...er,fake:ELVN[key]||key};
+ const base=key.replace(/^ElvUF_(Party|Raid\d*)Group.*$/,'ElvUF_Player');const f=FAKE[base]||FAKE[key];
+ if(!f)return FR[key]=null;
+ const v=x=>typeof x==='function'?x():x;
+ return FR[key]={l:v(f[0])-f[2]/2,b:v(f[1])-f[3]/2,w:f[2],h:f[3],fake:f[4]};
+}
+function anchorT(i,tx,ty,s,out){
+ const r=D[i];
+ if(r.af&&r.af!=='SCREEN'&&r.af!=='UIPARENT'){const R=frameRect(r);
+  if(R){if(R.fake&&out)out.push({i,k:'ff',l:R.l,b:R.b,w:R.w,h:R.h,s:1,lab:R.fake});const a=pf(r.ap);const ss=(r.t==='group'||r.t==='dynamicgroup')?s*(r.sc||1):s;return[R.l+a[0]*R.w+r.x*ss,R.b+a[1]*R.h+r.y*ss]}}
+ return[tx+r.x*s*((r.t==='group'||r.t==='dynamicgroup')?1:1),ty+r.y*s];
+}
+function place(i,out){
+ const r=D[i],a=pf(r.ap),s=r.sc||1;
+ const ss=(r.t==='group'||r.t==='dynamicgroup')?s:1;
+ if(r.af&&r.af!=='SCREEN'&&r.af!=='UIPARENT'){const R=frameRect(r);
+  if(R){if(R.fake)out.push({i,k:'ff',l:R.l,b:R.b,w:R.w,h:R.h,s:1,lab:R.fake});return lay(i,R.l+a[0]*R.w+r.x*ss,R.b+a[1]*R.h+r.y*ss,1,out,0)}
+  return lay(i,(a[0]-.5)*W+r.x*ss,(a[1]-.5)*H+r.y*ss,1,out,0)}
+ return lay(i,(a[0]-.5)*W+r.x*ss,(a[1]-.5)*H+r.y*ss,1,out,0);
+}
+
+/* WoW text -> DOM */
+function fmtText(el,str,r,sc){
+ sc=sc||1;const ct=r.ct||[];
+ str=String(str).replace(/\|n/g,'\n');
+ str=str.replace(/%(%|\{[^}]*\}|\d*\.?[A-Za-z_][\w]*(?:\.[\w]+)?)/g,(m,t)=>{if(t==='%')return'%';t=t.replace(/[{}]/g,'').replace(/^\d*\.?/,'');const b=t.replace(/\d+$/,'');
+  if(b==='c'){const n=+(t.slice(1)||1);return ct[n-1]??''}
+  if(/name$/i.test(b))return'Jugador';
+  return({p:'12.3',t:'30',n:nm(r),s:'3',i:'',unit:'unidad',stacks:'3',name:nm(r),progress:'12.3',total:'30',value:'75',maxvalue:'100',percent:'75%'})[b]??'1'});
+ str=str.split(/(\|T[^|]*\|t)/).map(x=>/^\|T/.test(x)?x:x.replace(/@ICON@/g,'|T@ICON@|t')).join('');
+ const parts=str.split(/(\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t|\|A[^|]*\|a)/);let col=null;
+ for(const p of parts){if(!p)continue;
+  if(/^\|c/.test(p)){col='#'+p.slice(4,10);continue}
+  if(p==='|r'){col=null;continue}
+  if(/^\|[TA]/.test(p)){const q=p.slice(2,-2).split(':'),path=q[0]==='@ICON@'?r.ic:q[0],h=+q[1]||0,w=+q[2]||h;
+   const sp=document.createElement('span');const u=TX(path,q[0]==='@ICON@'||isIconPath(path));
+   sp.style.cssText=`display:inline-block;vertical-align:middle;width:${w?w*sc+'px':'1em'};height:${h?h*sc+'px':'1em'};${u?'background:'+u:'background:#ffffff30;outline:1px solid #ffffff50'}`;
+   el.appendChild(sp);continue}
+  const sp=document.createElement('span');sp.textContent=p;if(col)sp.style.color=col;el.appendChild(sp)}
+}
+const nm=r=>{const t=r.i&&r.i.tr&&r.i.tr[0];const m=t&&t.split(': ')[1];return m?m.split(',')[0]:'Nombre'};
+const outline=(ol,px)=>{if(/NONE/i.test(ol||''))return'0 1px 1px #000';const q=/THICK/i.test(ol)?Math.max(1,px*2):Math.max(.6,px);return`${q}px 0 #000,-${q}px 0 #000,0 ${q}px #000,0 -${q}px #000`};
+
+function iconLabel(ic){if(!ic)return'?';const p=ic.replace(/^(Spell|Ability|INV|Achievement|Trade|Inv|Interface)_/i,'').split('_');return p.slice(-2).join(' ')}
+function isWhite(t){return/Square_(Full)?White|Square_FullWhite|WHITE8X8/i.test(t||'')}
+const MARK=['','#ffe14d','#ff8a1f','#c45bff','#36d24c','#cfd8e6','#2f8cff','#ff3b2f','#f4f4f4'];
+const MSH=['','M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z','','M50 4 92 50 50 96 8 50Z','M50 8 94 90 6 90Z','','M12 12H88V88H12Z','M20 8 50 38 80 8 92 20 62 50 92 80 80 92 50 62 20 92 8 80 38 50 8 20Z',''];
+function markSVG(n){const c=MARK[n]||'#fff';let p=MSH[n];let inner=p?`<path d="${p}" fill="${c}" stroke="#000" stroke-width="4"/>`:'';
+ if(n==2)inner=`<circle cx="50" cy="50" r="42" fill="${c}" stroke="#000" stroke-width="4"/>`;
+ if(n==5)inner=`<path d="M62 8A44 44 0 1 0 92 62 34 34 0 1 1 62 8Z" fill="${c}" stroke="#000" stroke-width="4"/>`;
+ if(n==8)inner=`<path d="M50 6C24 6 12 26 14 46c1 10 8 16 10 22v14h52V68c2-6 9-12 10-22C88 26 76 6 50 6Z" fill="${c}" stroke="#000" stroke-width="4"/><circle cx="36" cy="46" r="9"/><circle cx="64" cy="46" r="9"/><path d="M38 82v12M50 82v12M62 82v12" stroke="#000" stroke-width="5"/>`;
+ return`<svg viewBox="0 0 100 100" width="100%" height="100%">${inner}</svg>`}
+
+function drawItem(it){
+ const r=D[it.i],e=document.createElement('div');e.className='it '+it.k;e.dataset.i=it.i;
+ e.style.cssText=`left:${W/2+it.l}px;top:${H/2-it.b-it.h}px;width:${it.w}px;height:${it.h}px`;
+ if(r.al!=null)e.style.opacity=r.al;
+ const s=it.s;
+ const white=c=>!c||(c[0]>.98&&c[1]>.98&&c[2]>.98);
+ const ph=(el,key)=>{const h=hash(key)%360;el.style.background=`linear-gradient(135deg,hsl(${h} 50% 42%),hsl(${(h+50)%360} 55% 16%))`};
+ if(it.k==='icon'){
+  const u=TX(r.ic,1);
+  if(isWhite(r.ic))e.style.background=rgba(r.col);
+  else if(u&&/zamimg/.test(u)){e.style.background=`${u},${PHB(r.ic)}`;if(!white(r.col)){const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;background:${rgba(r.col)};mix-blend-mode:multiply`;e.appendChild(t)}}
+  else if(u){e.style.background=`${u}`;if(!white(r.col)){const t=document.createElement('div');t.style.cssText=`position:absolute;inset:0;background:${rgba(r.col)};mix-blend-mode:multiply`;e.appendChild(t)}}
+  else{ph(e,r.ic||r.n);const lb=document.createElement('div');lb.className='lab';lb.style.fontSize=Math.max(6,Math.min(11,it.w/5))+'px';lb.textContent=r.ic?iconLabel(r.ic):'⟳ '+nm(r);e.appendChild(lb)}
+  e.style.boxShadow='inset 0 0 0 1px #0009';
+  if(r.ds)e.style.filter='grayscale(1)';
+ }else if(it.k==='aurabar'){
+  e.style.background=rgba(r.bg);const vert=/VERTICAL/.test(r.or);let inv=/INVERSE/.test(r.or)!=!!r.inv;
+  let box=e;if(r.bi){const isz=vert?it.w:it.h;const ic=document.createElement('div');const u=TX(r.ic,1);
+   ic.style.cssText=`position:absolute;width:${isz}px;height:${isz}px;${r.bi==='RIGHT'?'right:0;top:0':'left:0;top:0'};box-shadow:inset 0 0 0 1px #000`;
+   if(u)ic.style.background=`${u},${PHB(r.ic||r.n)}`;else ph(ic,r.ic||r.n);e.appendChild(ic);
+   box=document.createElement('div');box.style.cssText=`position:absolute;top:0;bottom:0;${r.bi==='RIGHT'?`left:0;right:${isz}px`:`left:${isz}px;right:0`}`;if(vert)box.style.cssText='position:absolute;inset:0';e.appendChild(box)}
+  const fl=document.createElement('div');fl.style.cssText=`position:absolute;background:linear-gradient(${vert?'90deg':'180deg'},${rgba(r.bc)},${rgba(r.bc.map((v,k)=>k<3?v*.7:v))});`+(vert?`left:0;right:0;height:62%;${inv?'top:0':'bottom:0'}`:`top:0;bottom:0;width:62%;${inv?'right:0':'left:0'}`);box.appendChild(fl);
+ }else if(it.k==='progresstexture'){
+  const u=TX(r.tex),ring=/Ring|Circle/i.test(r.tex||''),pct=62;let fg=rgba(r.fg),bg=rgba(r.bg);
+  if(/CLOCKWISE/.test(r.or)||ring){const anti=/ANTI/.test(r.or)!=!!r.inv;
+   e.style.background=anti?`conic-gradient(${bg} 0 ${100-pct}%,${fg} 0)`:`conic-gradient(${fg} 0 ${pct}%,${bg} 0)`;
+   let m=u?`${u}`:`radial-gradient(farthest-side,transparent calc(100% - ${Math.max(2,it.w*.09)}px),#000 calc(100% - ${Math.max(2,it.w*.09)-1}px))`;
+   if(!u)e.style.borderRadius='50%';e.style.webkitMask=m;e.style.mask=m}
+  else{const dir={HORIZONTAL:'to right',HORIZONTAL_INVERSE:'to left',VERTICAL:'to top',VERTICAL_INVERSE:'to bottom'}[r.or]||'to right';e.style.background=`linear-gradient(${dir},${fg} ${pct}%,${bg} ${pct}%)`;if(u){const m=`${u}`;e.style.webkitMask=m;e.style.mask=m}}
+ }else if(it.k==='texture'){
+  const t=r.tex||'',c=rgba(r.col),m=t.match(/RaidTargetingIcon_(\d)/),u=TX(t),g=TXG(t);
+  if(m){e.innerHTML=markSVG(+m[1])}
+  else if(isWhite(t))e.style.background=c;
+  else if(u&&/zamimg/.test(u)){e.style.background=`${u},${PHB(t)}`}
+  else if(u&&(g||!white(r.col))&&g){const mk=`${u}`;e.style.background=c;e.style.webkitMask=mk;e.style.mask=mk}
+  else if(u){e.style.background=`${u}`;if(!white(r.col)){e.style.webkitMask=`${u}`;const tt=document.createElement('div');tt.style.cssText=`position:absolute;inset:0;background:${c};mix-blend-mode:multiply`;e.appendChild(tt)}}
+  else if(/Circle_White_Border|Ring/i.test(t)){e.style.borderRadius='50%';e.style.border=`${Math.max(2,it.w*.06)}px solid ${c}`}
+  else if(/Circle/i.test(t)){e.style.borderRadius='50%';e.style.background=c}
+  else if(/Border/i.test(t)){e.style.border=`${Math.max(2,it.w*.05)}px solid ${c}`}
+  else{e.style.background=`repeating-linear-gradient(45deg,${c} 0 6px,transparent 6px 12px)`;e.style.outline='1px solid '+c;const lb=document.createElement('div');lb.className='lab';lb.style.fontSize=Math.max(7,Math.min(11,it.w/7))+'px';lb.textContent=t.split('\\').pop();e.appendChild(lb)}
+  if(r.bm)e.style.mixBlendMode='screen';
+  const tf=[];if(r.rot)tf.push(`rotate(${-r.rot}deg)`);if(r.mir)tf.push('scaleX(-1)');if(tf.length)e.style.transform=tf.join(' ');
+ }else if(it.k==='text'){
+  e.style.cssText=`left:${W/2+it.ax}px;top:${H/2-it.ay}px;transform:translate(${-it.fx*100}%,${-(1-it.fy)*100}%);font-size:${(r.fs||12)*s}px;color:${rgba(r.col)};text-align:${(r.ju||'LEFT').toLowerCase()};text-shadow:${outline(r.ol,s)}`;
+  if(r.al!=null)e.style.opacity=r.al;fmtText(e,r.txt||'',r,s);
+ }else if(it.k==='empty'){e.style.outline='1px dashed #ffffff40'}
+ else if(it.k==='model'){e.style.border='1px dashed #c8a2ff';const lb=document.createElement('div');lb.className='lab';lb.textContent='Modelo 3D';e.appendChild(lb)}
+ else if(it.k==='bd'){e.className='it bd';e.style.pointerEvents='none';const bd=r.bd;e.style.background=rgba(bd[0]);e.style.border=`${bd[2]*s}px solid ${rgba(bd[1])}`}
+ // sub-regions
+ for(const sb of r.s||[]){
+  if(it.k==='text'||it.k==='bd')break;
+  if(sb.k==='b'){const b=document.createElement('div');const o=sb.of*s;b.style.cssText=`position:absolute;inset:${-o}px;border:${Math.max(.5,sb.sz*s)}px solid ${rgba(sb.col)};pointer-events:none`;e.appendChild(b);continue}
+  const m=/^(INNER_|OUTER_|ICON_)?(.*)$/.exec(sb.ap||'CENTER'),mode=m[1],f=pf(m[2]==='SPARK'?'RIGHT':m[2]);
+  const x=f[0]*it.w+sb.dx*s,y=(1-f[1])*it.h-sb.dy*s;let trx=-50,tr_y=-50;
+  if(mode==='INNER_'||mode==='ICON_'){trx=-f[0]*100;tr_y=-(1-f[1])*100}else if(mode==='OUTER_'){trx=f[0]===.5?-50:-(1-f[0])*100;tr_y=f[1]===.5?-50:-f[1]*100}
+  const tx=document.createElement('div');tx.className='tx';tx.style.cssText=`left:${x}px;top:${y}px;transform:translate(${trx}%,${tr_y}%);font-size:${sb.fs*s}px;color:${rgba(sb.col)};text-shadow:${outline(sb.ol,s)}`;
+  fmtText(tx,sb.tx,r,s);e.appendChild(tx);
+ }
+ return e;
+}
+
+let items=[],bbox=null;
+function render(){
+ const st=$('#stage');st.textContent='';const out=[];for(const k in FR)delete FR[k];MISSING.clear();POS={};RBUSY={};if(cur!=='ALL'){let rt=cur;while(D[rt].p!=null)rt=D[rt].p;RBUSY[rt]=1}
+ const fit=$('#fit').checked,gf=$('#gfr').checked;
+ st.style.width=W+'px';st.style.height=H+'px';st.classList.toggle('fit',fit);
+ const roots=cur==='ALL'?top:[cur];
+ let root=roots;
+ if($('#branch').checked&&sel!=null&&cur!=='ALL'){ // render only selected branch, keeping its screen position
+  const all=[];place(cur,all);const want=new Set(desc(sel));items=all.filter(x=>want.has(x.i));
+ }else{items=[];for(const r of root)place(r,items)}
+ bbox=null;for(const it of items){if(it.k==='gf'||it.k==='alt')continue;let l=it.l,b=it.b,w=it.w,h=it.h;bbox=bbox?[Math.min(bbox[0],l),Math.min(bbox[1],b),Math.max(bbox[2],l+w),Math.max(bbox[3],b+h)]:[l,b,l+w,b+h]}
+ if(!fit){for(const[c,k]of[['left:50%;top:0;bottom:0;width:1px',0],['top:50%;left:0;right:0;height:1px',1]]){const d=document.createElement('div');d.className='cx';d.style.cssText=c;st.appendChild(d)}}
+ const frag=document.createDocumentFragment(),seen=new Set();
+ for(const it of items){
+  if(it.k==='gf'){if(!gf)continue;const d=document.createElement('div');d.className='gf';d.style.cssText=`left:${W/2+it.l}px;top:${H/2-it.b-it.h}px;width:${it.w}px;height:${it.h}px`;const s=document.createElement('span');s.textContent=D[it.i].n;d.appendChild(s);frag.appendChild(d);continue}
+  if(it.k==='alt'){const d=document.createElement('button');d.className='altb';d.style.cssText=`left:${W/2+it.l}px;top:${H/2-it.b}px`;d.textContent=`${it.idx+1}/${it.n} ⟳`;d.title='Estas auras ocupan el mismo sitio (alternativas). Pulsa para ver la siguiente:\n'+it.names.join('\n');d.onclick=ev=>{ev.stopPropagation();ALT[it.head]=(it.idx+1)%it.n;render()};frag.appendChild(d);continue}
+  if(it.k==='ff'){const key=it.lab+it.l+'|'+it.b;if(seen.has(key))continue;seen.add(key);const d=document.createElement('div');d.className='ffr';d.style.cssText=`left:${W/2+it.l}px;top:${H/2-it.b-it.h}px;width:${it.w}px;height:${it.h}px`;const sp=document.createElement('span');sp.textContent=it.lab;d.appendChild(sp);frag.prepend(d);continue}
+  if(D[it.i].t==='empty'&&!gf)continue;
+  frag.appendChild(drawItem(it));
+ }
+ st.appendChild(frag);
+ const off=items.filter(it=>!['gf','ff','alt'].includes(it.k)&&(it.l+it.w< -W/2||it.l>W/2||it.b+it.h< -H/2||it.b>H/2)).length;
+ const n=items.filter(it=>!['gf','bd','ff','alt'].includes(it.k)).length;
+ const MS=[...new Set((cur==='ALL'?[]:desc(cur)).map(j=>/^WeakAuras:(.+)$/.exec(D[j].ff||'')).filter(m=>m&&!NAME.has(m[1])).map(m=>m[1]))];
+ $('#note').textContent=(MS.length?`⚠ Anclajes que no existen en ${SRC&&SRC.kind==='str'?'esta cadena (suelen venir en otro paquete del mismo autor)':'tu WeakAuras.lua'}: ${MS.join(', ')}. Lo anclado a ellos se coloca respecto a su grupo, igual que en el juego. `:'')+`${n} elementos dibujados${off&&!fit?` · ${off} quedan fuera de la pantalla (activa «Ajustar al contenido» para verlos)`:''}. ${$('#real').checked?'Vista realista: las alternativas en el mismo sitio se ven de una en una (botón amarillo) y los grupos dinámicos muestran lo siempre visible más 3 avisos.':'Todas se muestran activas a la vez; en el juego solo aparecen cuando se cumplen sus disparadores.'} Iconos de hechizos de wow.zamimg.com y texturas de WeakAuras; las texturas propias de cada autor se muestran como un cuadro con su nombre.`;
+ mark();scale();
+}
+let Z=1,PX=0,PY=0,BT='';
+function apply(){const v=$('#view'),vw=v.clientWidth,vh=v.clientHeight;$('#stage').style.transform=`translate(${PX+vw/2}px,${PY+vh/2}px) scale(${Z}) translate(${-vw/2}px,${-vh/2}px) ${BT}`}
+window.WA_DEBUG=()=>items.filter(it=>!['gf','ff','bd','alt'].includes(it.k)).map(it=>({i:it.i,n:D[it.i].n,t:D[it.i].t,p:D[it.i].p!=null?D[D[it.i].p].n:null,pt:D[it.i].p!=null?D[D[it.i].p].t:null,l:Math.round(it.l),b:Math.round(it.b),w:Math.round(it.w),h:Math.round(it.h)}));
+function scale(){
+ const v=$('#view'),st={style:{}},vw=v.clientWidth,vh=v.clientHeight,pad=24;
+ if($('#fit').checked&&bbox){
+  const bw=Math.max(40,bbox[2]-bbox[0]),bh=Math.max(40,bbox[3]-bbox[1]);const k=Math.min(4,(vw-2*pad)/bw,(vh-2*pad)/bh);
+  const cx=W/2+(bbox[0]+bbox[2])/2,cy=H/2-(bbox[1]+bbox[3])/2;
+  st.style.transform=`translate(${vw/2-cx*k}px,${vh/2-cy*k}px) scale(${k})`;
+ }else{const k=Math.min((vw-2*pad)/W,(vh-2*pad)/H);st.style.transform=`translate(${(vw-W*k)/2}px,${(vh-H*k)/2}px) scale(${k})`}
+ BT=st.style.transform;apply();
+}
+const zoom=f=>{Z=Math.max(.2,Math.min(12,Z*f));PX*=f;PY*=f;apply()};
+$('#zi').addEventListener('click',()=>zoom(1.4));$('#zo').addEventListener('click',()=>zoom(1/1.4));$('#zr').addEventListener('click',()=>{Z=1;PX=PY=0;apply()});
+$('#view').addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15)},{passive:false});
+let drag=null,moved=false;
+$('#view').addEventListener('pointerdown',e=>{drag=[e.clientX-PX,e.clientY-PY,e.clientX,e.clientY];moved=false});
+addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag[2])+Math.abs(e.clientY-drag[3])>4)moved=true;if(moved){PX=e.clientX-drag[0];PY=e.clientY-drag[1];apply()}});
+addEventListener('pointerup',()=>{drag=null});
+function desc(i){const o=[i];for(const c of D[i].c||[])o.push(...desc(c));return o}
+function mark(){
+ document.querySelectorAll('.it.sel,.it.hl').forEach(e=>e.classList.remove('sel','hl'));
+ if(sel==null)return;const set=new Set(desc(sel));
+ document.querySelectorAll('#stage .it').forEach(e=>{const i=+e.dataset.i;if(i===sel)e.classList.add('sel');else if(set.has(i))e.classList.add('hl')});
+ document.querySelectorAll('#tree button').forEach(b=>b.classList.toggle('on',+b.dataset.i===sel));
+}
+function info(i){
+ const r=D[i],el=$('#info');let h=`<h2>${esc(r.n)}</h2><dl><dt>Tipo</dt><dd>${esc(TN[r.t]||r.t)}${r.c?` · ${desc(i).length-1} elementos dentro`:''}</dd>`;
+ if(r.w!=null)h+=`<dt>Tamaño</dt><dd>${r.w} × ${r.h}</dd>`;
+ h+=`<dt>Posición</dt><dd>x ${r.x}, y ${r.y} · su punto ${esc(r.sp)} sobre ${esc(r.ap)}${r.sc?` · escala ${r.sc}`:''}</dd>`;
+ if(r.af&&r.af!=='SCREEN'&&r.af!=='UIPARENT'){const fm=/^WeakAuras:(.+)$/.exec(r.ff||'');h+=`<dt>Anclaje</dt><dd>${r.ff?`Anclada a «${esc(fm?fm[1]:r.ff)}»`:`Anclada a ${esc(AFN[r.af]||r.af)}`}${fm&&!NAME.has(fm[1])?' — <b style="color:#ff9a7a">esa aura no está en lo que has cargado</b>; se coloca respecto a su grupo':''}</dd>`}
+ if(r.t==='dynamicgroup')h+=`<dt>Crecimiento</dt><dd>${esc(r.gr)} · alineación ${esc(r.aln)} · espacio ${r.sp2}${r.lim?` · límite ${r.lim} (desmarca «Límite de grupos dinámicos» para ver todos)`:''}</dd>`;
+ if(r.t==='text')h+=`<dt>Texto</dt><dd>${esc(r.txt)}</dd>`;
+ if(r.ct)h+=`<dt>Texto Lua (ejemplo)</dt><dd>${r.ct.length?r.ct.map(x=>esc(x||'(vacío)')).join(' · '):'(no devuelve texto)'}</dd>`;
+ if(r.ic)h+=`<dt>Icono</dt><dd>${esc(r.ic)}</dd>`;
+ if(r.tex)h+=`<dt>Textura</dt><dd style="word-break:break-all">${esc(r.tex)}</dd>`;
+ const I=r.i||{};
+ if(I.tr)h+=`<dt>Disparadores</dt><dd><ul>${I.tr.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></dd>`;
+ if(r.tb){const nm2=SPN[(r.cl&&r.cl[0])||CLS]||['Rama 1','Rama 2','Rama 3'];h+=`<dt>Rama de talentos</dt><dd>${r.tb.map(t=>esc(nm2[t-1])).join(', ')}</dd>`}
+ if(I.lo)h+=`<dt>Carga</dt><dd>${I.lo.map(esc).join(' · ')}</dd>`;
+ if(I.de)h+=`<dt>Descripción</dt><dd>${esc(I.de)}</dd>`;
+ if(I.url&&/^https:\/\/wago\.io\//.test(I.url))h+=`<dt>Origen</dt><dd><a href="${esc(I.url)}" target="_blank" rel="noopener">${esc(I.url)}</a></dd>`;
+ el.innerHTML=h+'</dl>';
+}
+function pick(i){sel=i;info(i);if($('#branch').checked)render();else mark()}
+function tree(){
+ const t=$('#tree');t.textContent='';if(cur==='ALL'){t.innerHTML='<p style="color:var(--mut);padding:6px">Elige un grupo concreto para ver su árbol.</p>';return}
+ const node=(i,d)=>{const r=D[i];const b=`<button data-i="${i}" class="${D[i].tb?'t'+D[i].tb.join(' t'):''}"><i>${TG[r.t]||'·'}</i><span>${esc(r.n)}</span></button>`;
+  if(r.c&&r.c.length)return`<details ${d<2?'open':''}><summary>${b}</summary>${r.c.map(c=>node(c,d+1)).join('')}</details>`;return`<div class="leaf">${b}</div>`};
+ t.innerHTML=node(cur,0);
+}
+function list(){
+ const q=$('#q').value.trim().toLowerCase(),L=$('#list');
+ let html=`<button data-t="ALL" class="${cur==='ALL'?'on':''}"><span>Todo junto</span><small>${D.length}</small></button>`;
+ for(const i of top){const r=D[i];const n=desc(i).length;if(q&&!desc(i).some(j=>D[j].n.toLowerCase().includes(q)))continue;
+  html+=`<button data-t="${i}" class="${cur===i?'on':''}"><span>${esc(r.n)}</span><small>${n}</small></button>`}
+ L.innerHTML=html;
+}
+function specBar(){
+ const el=$('#specs');el.textContent='';SPEC=0;CLS=null;if(cur==='ALL')return;
+ const ids=desc(cur),cnt={},tabs=new Set();
+ for(const j of ids){const r=D[j];if(r.cl&&r.cl.length===1)cnt[r.cl[0]]=(cnt[r.cl[0]]||0)+1;(r.tb||[]).forEach(t=>tabs.add(t))}
+ CLS=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||null;
+ if(!tabs.size)return;
+ const names=SPN[CLS]||['Rama 1','Rama 2','Rama 3'];
+ const mk=(v,label)=>{const b=document.createElement('button');b.className='sb'+(v===SPEC?' on':'');b.textContent=label;b.onclick=()=>{SPEC=v;[...el.children].forEach(x=>x.classList.toggle('on',x===b));sel=null;render()};el.appendChild(b)};
+ mk(0,'Todas las ramas');[1,2,3].filter(t=>tabs.has(t)).forEach(t=>mk(t,names[t-1]));
+}
+function open(t){cur=t==='ALL'?'ALL':+t;sel=null;$('#title').textContent=cur==='ALL'?'Todas las WeakAuras':D[cur].n;
+ $('#info').innerHTML='<p style="color:var(--mut)">Pulsa un elemento en la pantalla o en el árbol para ver sus detalles.</p>';
+ 
+ Z=1;PX=PY=0;list();tree();specBar();render();$('#bShare').disabled=cur==='ALL'}
+
+$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(b)open(b.dataset.t)});
+$('#q').addEventListener('input',list);
+$('#tree').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();pick(+b.dataset.i)});
+const clearSel=()=>{sel=null;$('#info').innerHTML='<p style="color:var(--mut)">Pulsa un elemento en la pantalla o en el árbol para ver sus detalles.</p>';render()};
+$('#all').addEventListener('click',clearSel);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!=null)clearSel()});
+$('#view').addEventListener('click',e=>{if(moved)return;if(!e.target.closest('.it')&&sel!=null)clearSel()});
+$('#stage').addEventListener('click',e=>{if(moved)return;const it=e.target.closest('.it');if(!it)return;e.stopPropagation();pick(+it.dataset.i);
+ const b=document.querySelector(`#tree button[data-i="${it.dataset.i}"]`);if(b){let p=b.parentElement;while(p&&p.id!=='tree'){if(p.tagName==='DETAILS')p.open=true;p=p.parentElement}b.scrollIntoView({block:'nearest'})}});
+for(const id of['fit','gfr','branch','lim','real'])$('#'+id).addEventListener('change',render);
+$('#elvp').addEventListener('change',e=>{ELVP=e.target.value;render()});
+$('#res').addEventListener('change',e=>{[W,H]=e.target.value.split('x').map(Number);render()});
+const ro=new ResizeObserver(scale);ro.observe($('#view'));
+
+/* ---------- carga de datos ---------- */
+let SRC=null; // {kind:'str'|'lua', displays, str?, root?}
+const SPELLS=fetch('data/spells-wotlk.json').then(r=>r.json()).then(j=>WAExtract.setSpells(j)).catch(()=>{});
+const ATLAS=fetch('assets/wa-atlas.json').then(r=>r.json()).then(j=>{TI=j}).catch(()=>{});
+const READY=Promise.all([SPELLS,ATLAS]);
+const sum=t=>{$('#sum').textContent=t};
+async function loadDisplays(displays,src,want){
+ await READY;
+ SRC=Object.assign({displays},src);for(const k in ALT)delete ALT[k];sel=null;
+ D=WAExtract.extract(displays);NAME=new Map();D.forEach((r,i)=>NAME.set(r.n,i));
+ top=D.map((r,i)=>r.p==null?i:-1).filter(i=>i>=0).sort((a,b)=>D[a].n.localeCompare(D[b].n,'es',{sensitivity:'base'}));
+ if(!D.length)throw new Error('No se encontró ninguna WeakAura.');
+ sum(src.kind==='lua'?`${D.length.toLocaleString('es')} auras en ${top.length} grupos principales, leídas de ${src.file||'WeakAuras.lua'}`:`${D.length.toLocaleString('es')} ${D.length===1?'aura':'auras'} de la cadena pegada`);
+ $('#start').hidden=true;
+ let start=top[0];if(want!=null&&NAME.has(want)&&D[NAME.get(want)].p==null)start=NAME.get(want);
+ open(start);
+}
+async function fromString(str,fromLink){
+ str=String(str).trim();
+ if(!str)throw new Error('Pega primero una cadena.');
+ if(!/^!/.test(str))throw new Error('Esto no parece una cadena de WeakAuras (debe empezar por !WA:2! o !). Las cadenas muy antiguas, sin «!», no se pueden leer.');
+ let t;try{t=await WACodec.decodeImport(str)}catch(e){throw new Error('No se pudo leer la cadena: '+(e.message||e)+'. Comprueba que esté completa.')}
+ const disp=WACodec.displaysFromTransmit(t);
+ await loadDisplays(disp,{kind:'str',str,root:t.d.id});
+ if(!fromLink)setHash(str);
+}
+async function fromLua(text,file){
+ let sv;try{sv=WACodec.parseLua(text)}catch(e){throw new Error('No se pudo leer el archivo. ¿Es el WeakAuras.lua de SavedVariables?')}
+ const d=sv.WeakAurasSaved&&sv.WeakAurasSaved.displays;
+ if(!d)throw new Error('El archivo no contiene WeakAurasSaved.displays. Elige el WeakAuras.lua de la carpeta SavedVariables.');
+ await loadDisplays(d,{kind:'lua',file});
+ try{history.replaceState(null,'',location.pathname)}catch(e){}
+}
+function setHash(str){try{history.replaceState(null,'','#s='+encodeURIComponent(str).replace(/%21/g,'!').replace(/%3A/g,':').replace(/%28/g,'(').replace(/%29/g,')'))}catch(e){}}
+const showErr=m=>{$('#err').textContent=m};
+const busy=(b,m)=>{$('#go').disabled=b;if(m!=null)showErr(m)};
+$('#go').addEventListener('click',async()=>{busy(true,'Leyendo…');try{await fromString($('#ta').value);busy(false,'')}catch(e){busy(false,e.message)}});
+$('#ta').addEventListener('paste',()=>setTimeout(()=>{const v=$('#ta').value.trim();if(/^!WA:\d+!/.test(v)||/^!/.test(v))$('#go').click()},0));
+const pickFile=()=>$('#file').click();
+$('#drop').addEventListener('click',pickFile);$('#drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickFile()}});
+$('#bOpen').addEventListener('click',pickFile);
+$('#bPaste').addEventListener('click',()=>{$('#start').hidden=false;$('#ta').focus()});
+$('#start').addEventListener('click',e=>{if(e.target.id==='start'&&D.length)$('#start').hidden=true});
+async function readFile(f){if(!f)return;$('#start').hidden=false;busy(true,`Leyendo ${f.name} (${(f.size/1048576).toFixed(1)} MB)…`);
+ try{const txt=await f.text();if(/^\s*!/.test(txt)&&f.size<5e6)await fromString(txt);else await fromLua(txt,f.name);busy(false,'')}catch(e){busy(false,e.message)}}
+$('#file').addEventListener('change',e=>{readFile(e.target.files[0]);e.target.value=''});
+for(const el of[document.body]){el.addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('on')});
+ el.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').classList.remove('on')});
+ el.addEventListener('drop',e=>{e.preventDefault();$('#drop').classList.remove('on');const f=e.dataTransfer.files[0];if(f)readFile(f);else{const t=e.dataTransfer.getData('text');if(t){$('#ta').value=t;$('#go').click()}}})}
+
+/* ---------- compartir ---------- */
+async function shareStr(){
+ if(cur==='ALL')return null;
+ const id=D[cur].n;
+ if(SRC.kind==='str'&&SRC.root===id)return SRC.str;
+ return WACodec.encodeImport(WACodec.transmitFromDisplays(SRC.displays,id));
+}
+let LAST='';
+$('#bShare').addEventListener('click',async()=>{
+ $('#dlm').textContent='';$('#dlp').textContent='Preparando…';$('#dlg').hidden=false;
+ try{const s=await shareStr();LAST=s;const url=location.origin+location.pathname+'#s='+encodeURIComponent(s).replace(/%21/g,'!').replace(/%3A/g,':').replace(/%28/g,'(').replace(/%29/g,')');
+  $('#dlu').value=url;
+  const n=desc(cur).length;
+  $('#dlp').textContent=`«${D[cur].n}» (${n} ${n===1?'aura':'auras'}). Quien abra el enlace la verá aquí mismo y podrá copiar la cadena para importarla en el juego.`+(url.length>30000?` El enlace es largo (${Math.round(url.length/1000)} mil caracteres): si tu chat lo corta, comparte la cadena y que la peguen en esta página.`:'');
+  if(SRC.kind==='lua')$('#dlp').textContent+=' La cadena se ha generado desde tu WeakAuras.lua; impórtala en el juego para comprobarla antes de difundirla.';
+ }catch(e){$('#dlp').textContent='No se pudo generar: '+(e.message||e)}});
+const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);$('#dlm').textContent=m}catch(e){$('#dlu').select();$('#dlm').textContent='Selecciónalo y cópialo con Ctrl+C'}};
+$('#cpU').addEventListener('click',()=>copy($('#dlu').value,'Enlace copiado'));
+$('#cpS').addEventListener('click',()=>copy(LAST,'Cadena copiada'));
+$('#dlx').addEventListener('click',()=>{$('#dlg').hidden=true});
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('#dlg').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#start').hidden&&D.length)$('#start').hidden=true}});
+
+/* ---------- inicio ---------- */
+async function boot(){
+ const m=/^#s=(.+)$/.exec(location.hash);
+ if(m){$('#start').hidden=false;busy(true,'Cargando la aura del enlace…');
+  try{await fromString(decodeURIComponent(m[1]),true);busy(false,'')}catch(e){busy(false,e.message)}}
+}
+addEventListener('hashchange',()=>{if(/^#s=/.test(location.hash)&&!(SRC&&SRC.kind==='str'&&location.hash.includes(encodeURIComponent(SRC.str).slice(0,40))))boot()});
+window.WA_LOAD={fromString,fromLua};
+boot();
+
+}
+</script>
+</body>
+</html>
